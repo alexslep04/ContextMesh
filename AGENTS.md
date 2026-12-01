@@ -511,3 +511,12 @@ integration when the change crosses an API, adapter, database, or MCP seam.
 ContextMesh should make it easier for one developer to run multiple coding agents without becoming the manual message bus between them.
 
 Every major implementation decision should support that goal.
+
+
+## Optional orchestration extension
+
+Explicit user opt-in through `run --dynamic` or `run <requirements.md>` permits the separate layer under
+`src/orchestration/` to plan and launch bounded Codex work. The above rules
+against task assignment and agent control continue to govern the coordination
+core and default modes. See specification section 49. Do not move orchestration
+logic into application services, transports or storage. Local models are deferred.

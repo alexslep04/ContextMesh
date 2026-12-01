@@ -1254,3 +1254,66 @@ restart retrieval, replay protection and a presenter runbook. Live execution
 time depends on model latency and host permissions. No cloud service, dashboard,
 task assignment, worktree management or transcript collection is added. Shared
 Git dirtiness does not establish confirmed session authorship.
+
+
+## 49. Optional Dynamic Orchestrator (November 16, 2026)
+
+Explicit `run --dynamic` opt-in activates a separate orchestration layer above
+ContextMesh. This is an authorized extension to the earlier non-goals about
+autonomous task assignment; the core remains an advisory coordination service.
+Default modes and the fixed Snake acceptance demo remain unchanged.
+
+A read-only Codex planner selects 1 through max-agents workers (default 3,
+hard maximum 8), with bounded structured assignments, concrete declared files,
+and dependencies on earlier assignments. Inputs and model output are validated.
+Workers use existing managed Codex launchers and public application contracts.
+The scheduler respects dependencies and serializes declared file overlap; it
+does not lock files or infer authorship. Failed work skips dependents. Process
+success must be accompanied by reported task completion and no open blockers.
+The layer cannot establish correctness solely from those reports.
+
+Plan-only generates inspectable artifacts without coding workers. Execution
+prints progress and saves structured plan/status records, never full model
+conversations. Ctrl+C prevents further dispatch and existing managed sessions
+handle interruption. There is no continuous replanning, automatic retry,
+unbounded spawning, local-model integration or new core/database behavior.
+See docs/dynamic.md for commands and limits.
+
+
+### Saved dynamic plan execution
+
+`--plan-only` writes plan.json and request.json without coding workers.
+`--plan-file` executes that reviewed plan with fresh session IDs and current
+repository files, skipping replanning. Project ID, canonical repository path
+and original task must match the adjacent saved request metadata. Validate
+worker bounds, concrete paths and dependency order again at execution. This
+is not resumption of interrupted worker processes or a repository snapshot.
+
+
+## 50. File-Based Orchestration and Reasoning (December 1, 2026)
+
+`run <brief.md|brief.txt>` opts into the external orchestration layer. The npm
+alias is `npm run orchestrate -- <brief>`. Read and validate the brief/settings
+before starting processes. Create a new empty output Git repository as needed;
+never initialize nonempty non-Git folders or manage Git worktrees. Derive a
+stable project ID from the output root unless explicitly supplied.
+
+Reuse a reachable valid service, or launch one owned child service on loopback
+with durable project-scoped storage. Stop only owned services on completion,
+failure or interruption. Transports still use HTTP/MCP contracts, not storage.
+Share service lifecycle helpers with the existing demo rather than duplicating
+coordination logic. An optional Node verification command gates app preview;
+preview runs until interrupted. Plan-only starts no coding workers.
+
+Each planned worker has reasoningEffort low/medium/high/xhigh. Backward-compatible
+saved plans without it default to low. Pass the setting explicitly through the
+Codex launcher without changing global host configuration. The structured
+planner output requires a level. The brief may require an exact worker count
+and/or fix reasoning; validate these constraints before dispatch. The light
+input alias maps to low. Model/client compatibility remains a host requirement.
+
+The arcade brief requests three low-reasoning coding workers and a selectable
+Snake/Connect Four/Tic-Tac-Toe app, with random legal board-game opponents.
+Assignments and shared integration ownership are chosen by the planner, not
+hardcoded by the runner. Default briefs without those constraints still use
+dynamic count/effort selection. No local-model integration is introduced.

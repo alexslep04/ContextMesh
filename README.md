@@ -8,6 +8,22 @@ with Fastify, SQLite/Drizzle and Git. The developer stays in control.
 No dashboard, cloud backend, automatic task assignment or worktree management
 is needed. Existing experimental Claude support stays disabled by default.
 
+## Build from a Markdown brief
+
+```powershell
+npm ci
+npm run orchestrate -- examples/arcade.md
+```
+
+The second command creates the output project, starts or reuses ContextMesh,
+plans and launches three low-reasoning Codex coding workers for Snake, Connect
+Four and Tic-Tac-Toe, runs app tests and starts a local preview. Open the printed
+browser URL. The two board games use random legal opponent moves. No separate
+service or agent terminals are needed. Edit [the brief](examples/arcade.md) for
+your own requirements; omit fixed workers/reasoning settings for planner choices.
+Use `--plan-only` to inspect or `--plan-file` to execute a saved plan. Details:
+[file-based orchestration](docs/dynamic.md).
+
 ## Start with the Snake demo
 
 Requires Node 22.18+, npm and Git. Live mode also needs an authenticated Codex CLI.
@@ -93,3 +109,19 @@ are in `.env.example`; `.env` is not automatically loaded.
 [Specification](ContextMesh_SPEC.md) · [Plan](PLAN.md) ·
 [MVP status](docs/mvp-status.md) · [Verification](docs/verification.md) ·
 [Architecture](docs/architecture.md) · [MCP](docs/mcp.md)
+
+
+## Optional dynamic worker selection
+
+With the service running, use:
+
+```powershell
+npm run cli -- run --dynamic --project my-project --repo 'C:\path\to\project' --task 'Build a small Snake game with a browser UI and tests' --max-agents 3
+```
+
+A read-only Codex planner chooses 1-3 workers, then a separate opt-in layer runs
+them respecting dependencies and declared file overlap. `--plan-only` previews
+without coding workers; `--plan-file` executes the inspected plan without
+replanning, and `-dynamic` aliases `--dynamic`. The prepared demo remains
+available separately. See [dynamic orchestration](docs/dynamic.md) for progress,
+failure handling, saved plans and limitations. No local-model integration is added.

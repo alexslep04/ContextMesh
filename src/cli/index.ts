@@ -5,6 +5,32 @@ import { LocalApiClient } from "../transport/http/client.js";
 import type { ReadResource } from "../application/service.js";
 const program = new Command().name("contextmesh").description("Inspect and run the local ContextMesh coordination service").version("0.2.0");
 const client = new LocalApiClient();
+program.command("run").argument("[requirements]", "Markdown or text requirements file")
+  .description("Plan and run Codex workers from a requirements file")
+  .option("--dynamic", "Enable orchestration for an inline --task")
+  .option("--project <id>").option("--repo <path>").option("--task <description>")
+  .option("--max-agents <count>", "Maximum workers, from 1 to 8")
+  .option("--agents <count>", "Require exactly this many workers")
+  .option("--reasoning <level>", "Worker reasoning: low (or light), medium, high, xhigh")
+  .option("--verbose-workers", "Show full live Codex worker output for troubleshooting")
+  .option("--no-preview", "Do not start the brief's app preview")
+  .option("--plan-file <path>", "Execute a saved plan instead of replanning")
+  .option("--plan-only", "Inspect a generated plan without launching coding workers")
+  .action(async (requirements, options) => {
+    const { reasoningEffortSchema } = await import("../adapters/codex/reasoning.js");
+    const reasoningEffort = options.reasoning ? reasoningEffortSchema.parse(options.reasoning === "light" ? "low" : options.reasoning) : undefined;
+    const policy = { maxAgents: options.maxAgents === undefined ? undefined : Number(options.maxAgents), exactAgents: options.agents === undefined ? undefined : Number(options.agents), reasoningEffort, planOnly: Boolean(options.planOnly), planFile: options.planFile, verboseWorkers: Boolean(options.verboseWorkers) };
+    if (requirements) {
+      if (options.task) throw new Error("Use a requirements file or --task, not both");
+      const { runBrief } = await import("../orchestration/file-run.js");
+      await runBrief(requirements, { ...policy, repositoryPath: options.repo, projectId: options.project, noPreview: !options.preview });
+    } else {
+      if (!options.dynamic) throw new Error("run requires a requirements file or explicit --dynamic opt-in");
+      if (!options.project || !options.repo || !options.task) throw new Error("Inline mode requires --project, --repo and --task");
+      const { runDynamic } = await import("../orchestration/run.js");
+      await runDynamic({ ...policy, projectId: options.project, repositoryPath: options.repo, task: options.task });
+    }
+  });
 program.command("end-session").description("Recover an interrupted or stale session without completing its task")
   .requiredOption("--project <id>").requiredOption("--session <id>").requiredOption("--reason <text>")
   .option("--request-id <id>", "Stable retry identity")
@@ -84,5 +110,5 @@ for (const [name, resource] of [["status", "status"], ["sessions", "sessions"], 
   });
 }
 program.command("refresh").description("Inspect Git and save repository evidence").requiredOption("--project <id>").option("--session <id>").action(async options => console.log(JSON.stringify(await client.refresh({ projectId: options.project, sessionId: options.session }), null, 2)));
-try { await program.parseAsync(); }
+try { await program.parseAsync(process.argv.map(arg => arg === "-dynamic" ? "--dynamic" : arg)); }
 catch (error) { console.error(error instanceof Error ? error.message : "ContextMesh command failed"); process.exitCode = 1; }

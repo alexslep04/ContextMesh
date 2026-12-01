@@ -16,6 +16,7 @@ describe("Codex connections for ordinary projects", () => {
     expect(native).not.toContain("--ignore-user-config");
     expect(native).not.toContain("--ignore-rules");
     expect(native).not.toContain("--dangerously-bypass-approvals-and-sandbox");
+    expect(codexExecArguments("fixture", "mcp=config", "Prompt", false, "high")).toContain('model_reasoning_effort="high"');
     const operator = codexExecArguments("fixture", "mcp=config", "Prompt", true);
     expect(operator).toContain("read-only"); expect(operator).toContain("--ignore-user-config");
   });

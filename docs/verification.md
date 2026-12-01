@@ -81,3 +81,73 @@ Shared dirty Git files do not prove individual session authorship. Warnings
 reflect expected-file overlap. Offline queuing, optional native hooks, forced
 kill cleanup, additional vendors and broad installer compatibility are not
 claimed as new guarantees. No dashboard or cloud dependency was introduced.
+
+## Optional dynamic orchestration: November 16, 2026
+
+Added `run --dynamic` (also `-dynamic`) as an explicitly enabled layer above the
+coordination service. Typecheck/build pass; the full regression suite passed
+67 tests across 23 files, and focused orchestration/managed-session checks passed
+after the final launcher changes. Coverage includes bounded plan validation,
+invalid scopes/graphs, parallel independent scopes, serialization of overlap,
+dependency skipping after failure, incomplete reports despite exit zero,
+interruption before dispatch, and planner process timeout/closed stdin.
+
+Real Codex CLI 0.167.0 validation used a disposable fixture under the ignored
+`.contextmesh/dynamic-smoke-s06nNb/` directory. Plan-only run `run-sVuua0`
+selected one worker for a tiny module-and-test request despite a limit of two,
+without launching coding workers. Full native run `run-ILkn4T` selected one
+worker, authored add.mjs and add.test.mjs, passed three tests, recorded a handoff
+and ended its managed session. The orchestration completion check passed.
+Multiworker scheduling/failure cases use deterministic tests; no new native
+multiworker claim is made by this smoke run. No full model output was saved.
+
+The original execFile planner check exposed Codex waiting for additional stdin
+input. The planner now uses ignored stdin/output streams, a bounded timeout and
+owned-process termination on interruption. A regression exercises a child that
+waits for stdin EOF. Unattended workers also close stdin while showing output.
+
+
+### Reviewed dynamic task breakup and saved-plan execution
+
+`--plan-file` now executes an inspected plan without another planner call,
+requires adjacent request metadata and rejects project/repository/task mismatch.
+Deterministic acceptance exercises saved-plan validation and execution through
+real child processes and HTTP/managed sessions. The incomplete-worker CLI double
+now consumes its HTTP response body so its process can exit; a hook fixture test
+has a bounded 20s budget for concurrent Git/process load.
+
+A new native planner run `dynamic-validation/run-dufZCb` selected two workers
+for independent number/text utilities, with a dependency for final integration.
+Execution `run-WDI9ns` loaded that exact plan without replanning. Worker 1 then
+hit the account's Codex usage limit; it failed and the dependent worker was
+skipped. This verifies live plan generation/loading and failure propagation,
+not successful native completion of this two-worker run. No additional model
+calls were made after the usage limit. Earlier successful single-worker native
+acceptance remains documented above.
+
+
+## File-based arcade orchestration: December 1, 2026
+
+Added Markdown/text requirements parsing, automatic output Git repository and
+owned/reused child service handling, an npm orchestrate alias, exact worker count
+and effort constraints, per-worker reasoning in plans/status/launcher arguments,
+independent app verification records and optional generated-server preview.
+The shared service lifecycle helper moved from demo/ to infrastructure/ with a
+compatibility re-export; core coordination/storage logic was not duplicated.
+
+Typecheck/build and 70 deterministic tests across 24 files passed. Coverage now
+includes malformed/empty briefs/settings, .md/.txt input, light-to-low mapping,
+exact count/effort mismatch, explicit high and low launcher arguments, three
+managed worker sessions over real HTTP, independent verification failure,
+owned service cleanup, and preservation of a reused service after failure.
+
+Native source attempt run-2OgFZl planned three low-effort workers and connected
+all three through independent managed/MCP sessions. The host then refused shell
+and Node execution because the app runtime provisioning service was unavailable.
+All workers recorded blockers and ended without completing tasks. No game files
+were generated. A saved-plan retry run-OQWCrq with the active desktop CLI version
+hit the same host-runtime condition. Normal sandbox policy was preserved; no
+fallback bypass or success report was introduced. The two attempts verify native
+planning/effort selection/dispatch and honest failure, not a completed arcade.
+Generated app/browser acceptance remains to be run on a functioning standalone
+Codex execution host. Previous Snake-only screenshots are not arcade evidence.

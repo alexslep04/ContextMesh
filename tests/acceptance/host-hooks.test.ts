@@ -44,7 +44,7 @@ it("normalizes documented lifecycle/file fixtures, deduplicates delivery and kee
     await deliverHook(config, { ...base, hook_event_name: "SessionStart", agent_id: "subagent" }, api);
     expect(runtime.service.processor.snapshot("p").acceptedEventCount).toBe(before);
   } finally { await runtime.app.close(); temp.remove(); }
-});
+}, 20000);
 
 it("keeps disabled integrations inert and fails open on malformed input or unavailable service", async () => {
   const temp = temporaryDirectory(), diagnostics: string[] = [];

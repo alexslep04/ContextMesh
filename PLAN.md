@@ -38,3 +38,23 @@ packaging/installer polish; richer relevance; confirmed per-session authorship;
 dashboards, cloud sync, autonomous planning and worktree management. None is
 needed to present the explicit-MCP Codex demo. Do not infer authorship from a
 shared dirty worktree or call a simulated/operator-edit run native coding.
+
+
+## November 16 optional extension
+
+Implement `run --dynamic` above the existing coordination core: validated
+read-only Codex planning, bounded workers, dependency/file-aware scheduling,
+managed launcher reuse, status artifacts and explicit plan-only mode. Verify
+invalid plans, independent/overlapping scopes, failures/dependency skipping,
+interruption and the planner/process/HTTP/managed-session integration seam.
+No local-model or vLLM integration. See specification section 49.
+
+
+## December 1 one-command arcade workflow
+
+Add a Markdown/text brief entry point, automatic output repository and owned
+service lifecycle, explicit per-worker reasoning, optional exact count/effort
+constraints, and independent verification before preview. Supply an editable
+three-game brief targeting three low-reasoning workers. Verify parsing, service
+ownership/cleanup, exact count/effort enforcement, actual launcher arguments,
+source/compiled execution and generated app behavior. Preserve legacy modes.
