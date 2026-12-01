@@ -67,9 +67,11 @@ export async function runDynamic(input: unknown, dependencies: { client?: LocalA
         const connection = await prepareCodexConnection({ projectId: options.projectId, repositoryPath, sessionId, reasoningEffort: worker.reasoningEffort, task: `Overall request: ${options.task}\nYour assignment: ${worker.task}\nDeclared file scope: ${JSON.stringify(worker.expectedFiles)}\nDependencies: ${JSON.stringify(worker.dependencies.map(id => ({ workerId: id, sessionId: sessions[id] })))}\nRetrieve shared context and predecessor handoffs before editing. Report expected files and a useful completion handoff. If new files or overlapping changes are needed, report the scope change and coordinate through ContextMesh. Do not spawn additional agents, commit, push, or open pull requests; leave changes for developer review.`, baseDirectory: join(directory, "connections"), client, launch });
         controller.signal.throwIfAborted();
         const config = managedSessionSchema.parse(JSON.parse(readFileSync(join(connection.directory, "managed-session.json"), "utf8")));
-        const code = await runManagedSession(config, message => log(worker.id + ": " + message), true, !options.verboseWorkers);
+        config.args.splice(config.args.length - 1, 0, "--json");
+        let failure = "";
+        const code = await runManagedSession(config, message => log(worker.id + ": " + message), true, !options.verboseWorkers, message => { failure = message; });
         controller.signal.throwIfAborted();
-        if (code !== 0) throw new Error("Codex exited with code " + code);
+        if (code !== 0) throw new Error("Codex exited with code " + code + (failure ? ": " + failure : ". No CLI error detail received; rerun with --verbose-workers."));
         const snapshot = (await client.read("status", { projectId: options.projectId }) as { state: ProcessorSnapshot }).state;
         const tasks = snapshot.tasks.filter(t => t.sessionId === sessionId);
         const blockers = snapshot.blockers.filter(b => b.sessionId === sessionId && b.status === "open");

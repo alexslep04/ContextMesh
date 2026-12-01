@@ -104,8 +104,14 @@ process exit plus completed reported tasks and no open blockers. A configured
 verification step runs independently; nonzero exit fails the command and prevents
 preview. Its result is saved separately in verification.json. A recorded worker completion by itself is not proof that an app works.
 No full model transcripts are saved by this layer. Default output shows concise
-progress and blocker messages. Add `--verbose-workers` for live Codex output
-when troubleshooting; it is displayed, not recorded.
+progress, blocker messages and a bounded, redacted CLI failure detail when
+available. Workers use Codex JSON events so fatal errors reach the terminal and
+`status.json` even in quiet mode; ordinary agent messages and tool output are
+discarded. CLI startup errors on stderr are also captured. Add
+`--verbose-workers` for live JSON events and stderr when troubleshooting; that
+full output is displayed, not recorded. A worker can write files or even report
+completion before its process exits unsuccessfully; those files are retained,
+but the runner still marks the worker failed and skips its dependents.
 
 The optional layer stays above the vendor-independent coordination core. There
 is no continuous replanning, unbounded spawning, automatic retry/conflict
@@ -125,6 +131,19 @@ separate (`npm run demo:live`); it exercises its fixed coordination scenario.
 
 
 ## Host execution troubleshooting
+
+If a run reports `Codex exited with code 1`, read its accompanying error and
+the `errors` entries in the printed `status.json`. Older runs discarded the
+CLI's output, so that exit code alone cannot distinguish model/account errors,
+MCP startup problems or a host runtime failure. To retry a saved plan with live
+diagnostics, using the directory printed by the failed run:
+
+```powershell
+npm run orchestrate -- examples/arcade.md --plan-file '<run-directory>\plan.json' --verbose-workers
+```
+
+No deletion is required: the retry uses current files, existing memory and fresh
+sessions. Keep partially generated files for the workers to inspect and finish.
 
 Run the command from a normal Windows PowerShell with a functioning Codex CLI.
 A successful login/MCP connection does not guarantee that child Codex sessions

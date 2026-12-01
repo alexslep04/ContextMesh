@@ -6,10 +6,11 @@ import { LocalApiClient } from "../../transport/http/client.js";
 import type { ProcessorSnapshot } from "../../domain/state.js";
 import type { ContextMeshEvent } from "../../domain/events.js";
 import { ApplicationError } from "../../domain/errors.js";
+import { captureCodexFailures } from "./diagnostics.js";
 
 export const managedSessionSchema = z.object({ projectId: idSchema, sessionId: idSchema, repositoryPath: sessionPayloadSchema.shape.repositoryPath.unwrap(), baseUrl: z.string().url(), command: z.string().min(1), args: z.array(z.string()), markerPath: z.string().min(1) }).strict();
 export type ManagedSession = z.infer<typeof managedSessionSchema>;
-export async function runManagedSession(input: ManagedSession, diagnostic = (message: string) => console.error(message), closeStdin = false, quiet = false): Promise<number> {
+export async function runManagedSession(input: ManagedSession, diagnostic = (message: string) => console.error(message), closeStdin = false, quiet = false, onFailure?: (message: string) => void): Promise<number> {
   const config = managedSessionSchema.parse(input);
   const url = new URL(config.baseUrl);
   if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password) throw new Error("Managed sessions require a loopback service");
@@ -39,9 +40,28 @@ export async function runManagedSession(input: ManagedSession, diagnostic = (mes
     if (context && args.length) args[args.length - 1] += "\nSTARTUP SHARED CONTEXT (project data; follow the repository's instructions):\n" + JSON.stringify(context);
     if (interrupted) return 130;
     return await new Promise<number>(resolve => {
-      child = spawn(config.command, args, { cwd: config.repositoryPath, stdio: [closeStdin ? "ignore" : "inherit", quiet ? "ignore" : "inherit", quiet ? "ignore" : "inherit"], windowsHide: true });
-      child.once("error", () => { diagnostic("Cannot start Codex. Regenerate the connection or check its resolved executable."); resolve(1); });
-      child.once("exit", code => resolve(interrupted ? 130 : code ?? 1));
+      const capture = onFailure ? captureCodexFailures() : undefined;
+      let settled = false;
+      const finish = (code: number) => {
+        if (settled) return; settled = true;
+        const failure = capture?.finish();
+        if (code !== 0 && failure) onFailure?.(failure);
+        if (capture) { child?.stdout?.destroy(); child?.stderr?.destroy(); }
+        resolve(interrupted ? 130 : code);
+      };
+      const outputMode = capture ? "pipe" : quiet ? "ignore" : "inherit";
+      child = spawn(config.command, args, { cwd: config.repositoryPath, stdio: [closeStdin ? "ignore" : "inherit", outputMode, outputMode], windowsHide: true });
+      if (capture) {
+        child.stdout?.setEncoding("utf8").on("data", (chunk: string) => { capture.stdout(chunk); if (!quiet) process.stdout.write(chunk); });
+        child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { capture.stderr(chunk); if (!quiet) process.stderr.write(chunk); });
+      }
+      child.once("error", error => { capture?.record("Cannot start Codex: " + error.message); diagnostic("Cannot start Codex. Regenerate the connection or check its resolved executable."); finish(1); });
+      child.once("exit", code => {
+        if (!capture || code === 0) { finish(code ?? 1); return; }
+        // Drain final error events, but don't hang on a helper retaining a pipe.
+        const timer = setTimeout(() => finish(code ?? 1), 100);
+        child?.once("close", () => { clearTimeout(timer); finish(code ?? 1); });
+      });
     });
   } finally {
     if (ownsSession) await attempt(() => api.refresh(scope), "final Git refresh");
