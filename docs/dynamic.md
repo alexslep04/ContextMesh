@@ -87,6 +87,41 @@ Override settings with `--repo <existing-git-root>`, `--project <id>`,
 Without those flags the example needs none of them. Rerunning edits the same
 output project; change the brief's output path for an entirely fresh app.
 
+## Reset before a live demo
+
+Stop previous orchestrator runs, previews and ContextMesh services with Ctrl+C.
+Then run these commands from the ContextMesh checkout:
+
+```powershell
+npm run orchestrate:clean
+npm run orchestrate -- examples/arcade.md
+```
+
+Cleanup permanently deletes **all** generated apps under `.contextmesh/projects/`
+and the plans, run status, connections and local demo memory databases under
+`.contextmesh/orchestration/`. The next command creates the arcade repository
+and its local memory again, calls a new planner, launches workers, verifies the
+result and starts preview on success. It does not reuse a saved plan.
+
+To inspect the deletion scope first:
+
+```powershell
+npm run orchestrate:clean -- --dry-run
+```
+
+Cleanup is anchored to this checkout, validates both directory trees before
+deleting either, and refuses linked directories, symlinks, Git worktrees, live
+ownership records or a reachable configured service. It never kills processes.
+Checkout source, the brief, the ordinary `.contextmesh/contextmesh.db`, fixed
+Snake demos and projects outside these two directories are outside its scope.
+Use the ordinary one-command orchestration flow above after cleanup, so it
+starts a fresh owned service rather than reusing a separately started service's
+older memory. Repeated cleanup when the folders are absent is harmless.
+
+This clears demo artifacts; Codex account, model, MCP and host runtime failures
+still need to be resolved if they recur. Error details appear in the run output
+and `status.json` when available.
+
 ## Progress and records
 
 Output lists the actual service URL, project ID, app directory and run directory.
@@ -104,8 +139,14 @@ process exit plus completed reported tasks and no open blockers. A configured
 verification step runs independently; nonzero exit fails the command and prevents
 preview. Its result is saved separately in verification.json. A recorded worker completion by itself is not proof that an app works.
 No full model transcripts are saved by this layer. Default output shows concise
-progress and blocker messages. Add `--verbose-workers` for live Codex output
-when troubleshooting; it is displayed, not recorded.
+progress, blocker messages and a bounded, redacted CLI failure detail when
+available. Workers use Codex JSON events so fatal errors reach the terminal and
+`status.json` even in quiet mode; ordinary agent messages and tool output are
+discarded. CLI startup errors on stderr are also captured. Add
+`--verbose-workers` for live JSON events and stderr when troubleshooting; that
+full output is displayed, not recorded. A worker can write files or even report
+completion before its process exits unsuccessfully; those files are retained,
+but the runner still marks the worker failed and skips its dependents.
 
 The optional layer stays above the vendor-independent coordination core. There
 is no continuous replanning, unbounded spawning, automatic retry/conflict
@@ -125,6 +166,19 @@ separate (`npm run demo:live`); it exercises its fixed coordination scenario.
 
 
 ## Host execution troubleshooting
+
+If a run reports `Codex exited with code 1`, read its accompanying error and
+the `errors` entries in the printed `status.json`. Older runs discarded the
+CLI's output, so that exit code alone cannot distinguish model/account errors,
+MCP startup problems or a host runtime failure. To retry a saved plan with live
+diagnostics, using the directory printed by the failed run:
+
+```powershell
+npm run orchestrate -- examples/arcade.md --plan-file '<run-directory>\plan.json' --verbose-workers
+```
+
+No deletion is required: the retry uses current files, existing memory and fresh
+sessions. Keep partially generated files for the workers to inspect and finish.
 
 Run the command from a normal Windows PowerShell with a functioning Codex CLI.
 A successful login/MCP connection does not guarantee that child Codex sessions

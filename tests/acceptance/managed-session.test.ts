@@ -8,6 +8,7 @@ import { runManagedSession } from "../../src/adapters/codex/managed.js";
 import { fixtureRepository, temporaryDirectory } from "../helpers.js";
 import { LocalApiClient } from "../../src/transport/http/client.js";
 import { prepareCodexConnection } from "../../src/adapters/codex/connection.js";
+import { captureCodexFailures } from "../../src/adapters/codex/diagnostics.js";
 
 it("registers automatically, observes Git and ends a failed agent process without completing its task", async () => {
   const temp = temporaryDirectory(), repositoryPath = join(temp.path, "repository"); fixtureRepository(repositoryPath);
@@ -38,6 +39,30 @@ it("continues ordinary agent execution when ContextMesh is unavailable", async (
     expect(await runManagedSession({ projectId: "p", sessionId: "a", repositoryPath: temp.path, baseUrl: "http://127.0.0.1:1", command: process.execPath, args: [child, "Prompt"], markerPath: join(temp.path, "launched.json") }, message => diagnostics.push(message))).toBe(0);
     expect(existsSync(marker)).toBe(true); expect(diagnostics.length).toBeGreaterThan(0);
   } finally { temp.remove(); }
+});
+
+it.each([
+  ["JSON turn failure", `console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'Private conversation'}})); process.stdout.write(JSON.stringify({type:'turn.failed',error:{message:'Model access denied: Bearer secret-token'}}));`, "Model access denied: Bearer <REDACTED>"],
+  ["CLI startup failure", `process.stderr.write('Error loading config.toml: unsupported model\\n');`, "Error loading config.toml: unsupported model"],
+])("surfaces %s from a quiet failed worker without retaining conversations", async (_label, output, expected) => {
+  const temp = temporaryDirectory(), child = join(temp.path, "failed-agent.mjs"), failures: string[] = [];
+  writeFileSync(child, output + "\nprocess.exitCode = 1;\n");
+  try {
+    const code = await runManagedSession({ projectId: "p", sessionId: "a", repositoryPath: temp.path, baseUrl: "http://127.0.0.1:1", command: process.execPath, args: [child, "Prompt"], markerPath: join(temp.path, "launched.json") }, () => {}, true, true, message => failures.push(message));
+    expect(code).toBe(1);
+    expect(failures).toEqual([expected]);
+    expect(failures.join(" ")).not.toContain("Private conversation");
+  } finally { temp.remove(); }
+});
+
+it("bounds and frames error events, redacts credentials, and ignores malformed or conversation output", () => {
+  const capture = captureCodexFailures();
+  capture.stdout("x".repeat(20000));
+  capture.stdout('\nnot JSON\n{"type":"error","message":42}\n');
+  capture.stdout(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "private" } }) + "\n");
+  const failure = JSON.stringify({ type: "error", message: 'api_key="secret"; {"access_token":"secret"}; https://user:pass@example.invalid; sk-secret' });
+  capture.stdout(failure.slice(0, 20)); capture.stdout(failure.slice(20));
+  expect(capture.finish()).toBe('api_key=<REDACTED>; {"access_token":<REDACTED>}; https://<REDACTED>@example.invalid; <REDACTED>');
 });
 
 it("runs the generated launcher through its actual runtime entry point", async () => {

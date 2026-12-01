@@ -16,6 +16,8 @@ if(output>=0){
   if(args[args.indexOf('-s')+1]!=='read-only') process.exit(3);
   writeFileSync(args[output+1],JSON.stringify({rationale:'Independent implementation and dependent verification',workers:[{id:'engine',task:'Implement engine',expectedFiles:['engine.js'],dependencies:[]},{id:'tests',task:'Verify engine',expectedFiles:['tests.js'],dependencies:['engine']}]}));
 }else{
+  if(!args.includes('--json')) process.exit(10);
+  if(args.includes('--fatal')) { console.log(JSON.stringify({type:'turn.failed',error:{message:'Model access denied'}})); process.exit(1); }
   if(!args.includes('model_reasoning_effort=\"low\"')) process.exit(9);
   const prompt=args.at(-1), scope=JSON.parse(prompt.match(/\\{"projectId":"[^"\\n]+","sessionId":"[^"\\n]+","repositoryPath":"[^\\n]+?"\\}/)[0]);
   for(const [type,payload] of [['task_started',{taskId:scope.sessionId+'-task',title:'Assigned work',expectedFiles:[]}],['task_completed',{taskId:scope.sessionId+'-task',summary:'Completed assignment',nextSteps:['Review result']}]] ){
@@ -45,6 +47,13 @@ if(output>=0){
     expect(runtime.service.processor.snapshot("p").sessions.every(s => s.status === "ended")).toBe(true);
     expect(runtime.service.processor.snapshot("p").memoryVersions.filter(m => m.kind === "handoff")).toHaveLength(2);
     expect(JSON.parse(readFileSync(join(result.directory, "status.json"), "utf8")).state.tests).toBe("completed");
+    const failures: string[] = [];
+    await expect(runDynamic({ projectId: "p", repositoryPath: temp.path, task: "Build engine and verify", maxAgents: 2, planFile }, { ...deps, launch: { ...deps.launch, args: [fake, "--fatal"] }, log: message => failures.push(message) })).rejects.toThrow("failed/skipped");
+    expect(failures.join("\n")).toContain("engine failed: Codex exited with code 1: Model access denied");
+    const failedDirectory = failures.find(message => message.startsWith("Dynamic run: "))!.slice("Dynamic run: ".length);
+    const failedStatus = JSON.parse(readFileSync(join(failedDirectory, "status.json"), "utf8"));
+    expect(failedStatus.errors.engine).toContain("Model access denied");
+    expect(failedStatus.state).toEqual({ engine: "failed", tests: "skipped" });
     await expect(runDynamic({ projectId: "p", repositoryPath: temp.path, task: "Work", maxAgents: 2 }, { ...deps, launch: { ...deps.launch, args: [fake, "--incomplete"] } })).rejects.toThrow("failed/skipped");
     await expect(runDynamic({ projectId: "p", repositoryPath: temp.path, task: "Work", maxAgents: 0 }, deps)).rejects.toThrow();
     await expect(runDynamic({ projectId: "p", repositoryPath: temp.path, task: "Work", maxAgents: 1 }, deps)).rejects.toThrow("exceeded");
