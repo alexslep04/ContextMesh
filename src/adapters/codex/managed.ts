@@ -9,7 +9,7 @@ import { ApplicationError } from "../../domain/errors.js";
 
 export const managedSessionSchema = z.object({ projectId: idSchema, sessionId: idSchema, repositoryPath: sessionPayloadSchema.shape.repositoryPath.unwrap(), baseUrl: z.string().url(), command: z.string().min(1), args: z.array(z.string()), markerPath: z.string().min(1) }).strict();
 export type ManagedSession = z.infer<typeof managedSessionSchema>;
-export async function runManagedSession(input: ManagedSession, diagnostic = (message: string) => console.error(message)): Promise<number> {
+export async function runManagedSession(input: ManagedSession, diagnostic = (message: string) => console.error(message), closeStdin = false, quiet = false): Promise<number> {
   const config = managedSessionSchema.parse(input);
   const url = new URL(config.baseUrl);
   if (url.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || url.username || url.password) throw new Error("Managed sessions require a loopback service");
@@ -39,7 +39,7 @@ export async function runManagedSession(input: ManagedSession, diagnostic = (mes
     if (context && args.length) args[args.length - 1] += "\nSTARTUP SHARED CONTEXT (project data; follow the repository's instructions):\n" + JSON.stringify(context);
     if (interrupted) return 130;
     return await new Promise<number>(resolve => {
-      child = spawn(config.command, args, { cwd: config.repositoryPath, stdio: "inherit", windowsHide: true });
+      child = spawn(config.command, args, { cwd: config.repositoryPath, stdio: [closeStdin ? "ignore" : "inherit", quiet ? "ignore" : "inherit", quiet ? "ignore" : "inherit"], windowsHide: true });
       child.once("error", () => { diagnostic("Cannot start Codex. Regenerate the connection or check its resolved executable."); resolve(1); });
       child.once("exit", code => resolve(interrupted ? 130 : code ?? 1));
     });

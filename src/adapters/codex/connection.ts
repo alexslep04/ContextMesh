@@ -1,3 +1,4 @@
+import { reasoningEffortSchema, type ReasoningEffort } from "./reasoning.js";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
@@ -23,10 +24,10 @@ export function codexMcpConfiguration(baseUrl: string, entry = "mcp", extraEnv: 
   return "mcp_servers.contextmesh={command=" + JSON.stringify(process.execPath.replaceAll("\\", "/")) + ",args=" + JSON.stringify(mcpNodeArguments(entry).map(p => p.replaceAll("\\", "/"))) + ",env={" + Object.entries(env).map(([key, value]) => key + "=" + JSON.stringify(value.replaceAll("\\", "/"))).join(",") + "},startup_timeout_sec=20,required=true,default_tools_approval_mode=\"approve\",enabled_tools=" + JSON.stringify(tools) + "}";
 }
 
-export function codexExecArguments(repositoryPath: string, configuration: string, prompt: string, readOnly = false): string[] {
+export function codexExecArguments(repositoryPath: string, configuration: string, prompt: string, readOnly = false, reasoningEffort?: ReasoningEffort): string[] {
   // Native Windows execution needs the user's provisioned sandbox settings.
   // Ignoring that config can downgrade this CLI to read-only despite -s.
-  return ["--no-daemon", "-a", "never", "exec", ...(readOnly ? ["--ignore-user-config"] : []), "--ephemeral", "-s", readOnly ? "read-only" : "workspace-write", "-C", repositoryPath, "-c", configuration, prompt];
+  return ["--no-daemon", "-a", "never", "exec", ...(readOnly ? ["--ignore-user-config"] : []), "--ephemeral", "-s", readOnly ? "read-only" : "workspace-write", "-C", repositoryPath, "-c", configuration, ...(reasoningEffort ? ["-c", "model_reasoning_effort=" + JSON.stringify(reasoningEffortSchema.parse(reasoningEffort))] : []), prompt];
 }
 
 export const powershellQuote = (value: string) => "'" + value.replaceAll("'", "''") + "'";
@@ -52,7 +53,7 @@ ${task}
 `;
 }
 
-export async function prepareCodexConnection(options: { projectId: string; repositoryPath: string; task: string; sessionId?: string; baseDirectory?: string; client?: LocalApiClient; launch?: CodexLaunch; hooks?: boolean }) {
+export async function prepareCodexConnection(options: { projectId: string; repositoryPath: string; task: string; sessionId?: string; baseDirectory?: string; client?: LocalApiClient; launch?: CodexLaunch; hooks?: boolean; reasoningEffort?: ReasoningEffort }) {
   const projectId = idSchema.parse(options.projectId), sessionId = idSchema.parse(options.sessionId ?? "codex-" + randomUUID());
   const task = textSchema.parse(options.task), repositoryPath = resolve(options.repositoryPath), client = options.client ?? new LocalApiClient();
   const state = (await client.read("status", { projectId }) as { state: ProcessorSnapshot }).state;
@@ -68,7 +69,7 @@ export async function prepareCodexConnection(options: { projectId: string; repos
   const prompt = coordinationPrompt(projectId, sessionId, repositoryPath, task);
   const base = resolve(options.baseDirectory ?? ".contextmesh/connections"); mkdirSync(base, { recursive: true });
   const directory = mkdtempSync(join(base, "codex-"));
-  const agentArgs = codexExecArguments(repositoryPath, configuration, prompt);
+  const agentArgs = codexExecArguments(repositoryPath, configuration, prompt, false, options.reasoningEffort);
   if (options.hooks) {
     const { writeHookFiles } = await import("../common/hook-config.js");
     const { readFileSync } = await import("node:fs");
