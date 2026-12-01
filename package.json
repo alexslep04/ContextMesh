@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.json && node scripts/copy-migrations.mjs",
     "cli": "tsx src/cli/index.ts",
     "orchestrate": "tsx src/cli/index.ts run",
+    "orchestrate:clean": "tsx src/orchestration/clean.ts",
     "dev": "tsx src/service.ts",
     "mcp": "tsx src/mcp.ts",
     "test": "vitest run",

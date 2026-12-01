@@ -87,6 +87,41 @@ Override settings with `--repo <existing-git-root>`, `--project <id>`,
 Without those flags the example needs none of them. Rerunning edits the same
 output project; change the brief's output path for an entirely fresh app.
 
+## Reset before a live demo
+
+Stop previous orchestrator runs, previews and ContextMesh services with Ctrl+C.
+Then run these commands from the ContextMesh checkout:
+
+```powershell
+npm run orchestrate:clean
+npm run orchestrate -- examples/arcade.md
+```
+
+Cleanup permanently deletes **all** generated apps under `.contextmesh/projects/`
+and the plans, run status, connections and local demo memory databases under
+`.contextmesh/orchestration/`. The next command creates the arcade repository
+and its local memory again, calls a new planner, launches workers, verifies the
+result and starts preview on success. It does not reuse a saved plan.
+
+To inspect the deletion scope first:
+
+```powershell
+npm run orchestrate:clean -- --dry-run
+```
+
+Cleanup is anchored to this checkout, validates both directory trees before
+deleting either, and refuses linked directories, symlinks, Git worktrees, live
+ownership records or a reachable configured service. It never kills processes.
+Checkout source, the brief, the ordinary `.contextmesh/contextmesh.db`, fixed
+Snake demos and projects outside these two directories are outside its scope.
+Use the ordinary one-command orchestration flow above after cleanup, so it
+starts a fresh owned service rather than reusing a separately started service's
+older memory. Repeated cleanup when the folders are absent is harmless.
+
+This clears demo artifacts; Codex account, model, MCP and host runtime failures
+still need to be resolved if they recur. Error details appear in the run output
+and `status.json` when available.
+
 ## Progress and records
 
 Output lists the actual service URL, project ID, app directory and run directory.

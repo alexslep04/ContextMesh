@@ -24,6 +24,17 @@ your own requirements; omit fixed workers/reasoning settings for planner choices
 Use `--plan-only` to inspect or `--plan-file` to execute a saved plan. Details:
 [file-based orchestration](docs/dynamic.md).
 
+For a clean demo, stop previous runs/services with Ctrl+C, then run:
+
+```powershell
+npm run orchestrate:clean
+npm run orchestrate -- examples/arcade.md
+```
+
+Cleanup permanently deletes generated apps in `.contextmesh/projects/` and saved
+orchestration runs/memory in `.contextmesh/orchestration/`. Add `-- --dry-run` to
+the cleanup command to preview its scope.
+
 ## Start with the Snake demo
 
 Requires Node 22.18+, npm and Git. Live mode also needs an authenticated Codex CLI.

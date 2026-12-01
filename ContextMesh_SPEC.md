@@ -1317,3 +1317,16 @@ Snake/Connect Four/Tic-Tac-Toe app, with random legal board-game opponents.
 Assignments and shared integration ownership are chosen by the planner, not
 hardcoded by the runner. Default briefs without those constraints still use
 dynamic count/effort selection. No local-model integration is introduced.
+
+### Explicit demo cleanup
+
+`npm run orchestrate:clean` permanently removes this checkout's generated
+`.contextmesh/projects/` and `.contextmesh/orchestration/` trees, including local
+demo memory, for an explicitly requested fresh run. `--dry-run` previews the
+scope. Resolve and validate paths under the checkout; preflight both trees
+before deletion. Refuse symlinks/junctions, Git worktrees, live ownership records
+and a reachable configured ContextMesh service. Do not kill processes or remove
+ordinary project databases, source, credentials, external repositories or fixed
+Snake demo artifacts. Closed disposable demo databases may be deleted by this
+offline maintenance command; shared application-memory operations retain their
+normal versioned contracts. This reset does not resolve host execution failures.
